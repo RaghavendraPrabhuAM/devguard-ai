@@ -1,6 +1,6 @@
 [project]
 name = "devguard-backend"
-version = "0.4.0"
+version = "0.5.0"
 description = "DevGuard AI - multi-agent code review and application security backend"
 requires-python = ">=3.12,<3.14"
 dependencies = [
@@ -27,6 +27,8 @@ dependencies = [
     "tree-sitter-typescript>=0.23,<0.24",
     "bandit>=1.9,<2",
     "semgrep>=1.190,<2",
+    # Phase 5: AI agents
+    "google-genai>=3.12,<4",
 ]
 
 [project.optional-dependencies]

@@ -69,6 +69,10 @@ class Settings(BaseSettings):
 
     # --- AI (Phase 5) ---
     gemini_api_key: SecretStr | None = None
+    # Pin a stable model id (not a "-latest" alias) so reviews don't change behaviour silently.
+    gemini_model: str = "gemini-3.7-flash"
+    llm_temperature: float = Field(default=0.1, ge=0, le=1)
+    agent_max_code_chars: int = Field(default=60_000, ge=5_000)  # per agent prompt
 
     @property
     def github_app_configured(self) -> bool:
