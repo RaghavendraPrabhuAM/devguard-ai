@@ -1,0 +1,55 @@
+# DevGuard AI
+
+Multi-agent autonomous code review and application security platform. DevGuard reviews GitHub Pull Requests with six specialised AI agents (bug, security, quality, performance, tests, and verification), orchestrated by LangGraph. It backs each finding with Semgrep, Bandit, and Tree-sitter evidence and shows the results in a Next.js dashboard.
+
+> **Status:** Phase 1 of 10 (project setup) complete. See [docs/architecture.md](docs/architecture.md) for the full design and roadmap.
+
+## Quick start (local)
+
+```bash
+cp .env.example .env                 # then set SECRET_KEY
+docker compose up -d                 # PostgreSQL + pgvector, Redis
+
+cd backend
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+pytest && pytest -m integration
+uvicorn app.main:app --reload --port 8000
+
+# new terminal
+cd frontend && npm install && npm run dev   # http://localhost:3000
+```
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `backend/app/api` | FastAPI routers |
+| `backend/app/core` | Settings, logging, security helpers |
+| `backend/app/models`, `schemas`, `database` | SQLAlchemy models, Pydantic schemas, DB session (Phase 2) |
+| `backend/app/integrations` | GitHub API client (Phase 3) |
+| `backend/app/scanners` | Tree-sitter, Semgrep, Bandit (Phase 4) |
+| `backend/app/agents` | The six review agents (Phase 5) |
+| `backend/app/workflows` | LangGraph review graph (Phase 6) |
+| `backend/app/rag` | Embeddings and pgvector retrieval (Phase 7) |
+| `backend/app/workers` | Celery tasks (Phase 3) |
+| `frontend/` | Next.js dashboard |
+| `infrastructure/` | Database init, Nginx, deployment (Phase 10) |
+| `docs/` | Architecture and per-phase guides |
+
+## Progress
+
+- [x] Phase 1: Project setup ([guide](docs/phase-1-setup.md))
+- [ ] Phase 2: FastAPI and database
+- [ ] Phase 3: GitHub integration
+- [ ] Phase 4: Static scanners
+- [ ] Phase 5: AI agents
+- [ ] Phase 6: LangGraph orchestration
+- [ ] Phase 7: RAG and MCP
+- [ ] Phase 8: Frontend dashboard
+- [ ] Phase 9: Integration testing and security
+- [ ] Phase 10: Docker and AWS deployment
+
+## Security
+
+Secrets live only in `.env` (git-ignored). PR code is treated as untrusted data and never executed. Nothing is posted to GitHub without explicit user approval.

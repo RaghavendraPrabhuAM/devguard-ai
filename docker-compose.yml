@@ -1,0 +1,40 @@
+# Phase 1: local infrastructure only (PostgreSQL + pgvector, Redis).
+# The backend, worker and frontend containers are added in Phase 10.
+name: devguard
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.1-pg17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-devguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devguard}
+      POSTGRES_DB: ${POSTGRES_DB:-devguard}
+    ports:
+      - "127.0.0.1:5432:5432"   # bind to localhost only, never 0.0.0.0
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-devguard} -d ${POSTGRES_DB:-devguard}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:

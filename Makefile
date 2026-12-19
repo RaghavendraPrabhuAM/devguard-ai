@@ -1,0 +1,20 @@
+.PHONY: up down logs backend-install backend-run test test-integration lint frontend-run
+
+up:                ## start PostgreSQL + Redis
+	docker compose up -d
+down:
+	docker compose down
+logs:
+	docker compose logs -f
+backend-install:
+	cd backend && python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+backend-run:
+	cd backend && .venv/bin/uvicorn app.main:app --reload --port 8000
+test:
+	cd backend && .venv/bin/pytest
+test-integration:
+	cd backend && .venv/bin/pytest -m integration
+lint:
+	cd backend && .venv/bin/ruff check . && .venv/bin/ruff format --check .
+frontend-run:
+	cd frontend && npm run dev
