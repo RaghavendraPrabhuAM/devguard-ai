@@ -20,6 +20,7 @@ SETTINGS = Settings(
     github_webhook_secret=WEBHOOK_SECRET,
     github_client_id="cid",
     github_client_secret="csecret",
+    scanner_mode="local",
 )
 
 
@@ -130,6 +131,8 @@ def test_worker_fetches_context_and_completes(api, queued, db):
     assert status == "completed"
     run = db.scalar(select(ReviewRun).where(ReviewRun.delivery_id == "w1"))
     assert run.summary["reviewable_files"] == ["app/users.py"]
+    hits = {(f["tool"], f["cwe"]) for f in run.summary["scanner_findings"]}
+    assert ("semgrep", "CWE-89") in hits  # the fake PR adds a SQL injection
     assert run.started_at and run.completed_at
     # running it again is a no-op (idempotent on redelivery)
     assert run_review(run_id, session_factory=lambda: db, client_factory=fake.client_factory(),

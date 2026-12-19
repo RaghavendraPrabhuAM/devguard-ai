@@ -75,8 +75,17 @@ def run_review(
 
 
 def analyse(db: Session, run: ReviewRun, ctx: PRContext, settings: Settings) -> None:
-    """Phase 3 placeholder: records what was fetched. Replaced by the LangGraph workflow."""
+    """Phase 4: fetch summary + static analysis. Replaced by the LangGraph workflow (Phase 6)."""
+    from app.scanners import run_static_analysis
+
+    run.current_step = "run_scanners"
+    db.commit()
+    static = run_static_analysis(ctx.reviewable_files, settings)
     run.summary = {
+        "scanner_runs": [r.model_dump() for r in static.runs],
+        "scanner_findings": [f.model_dump(mode="json") for f in static.findings[:200]],
+        "functions_parsed": sum(len(s.functions) for s in static.structures),
+        "duplicate_blocks": len(static.duplicates),
         "files_fetched": len(ctx.files),
         "reviewable_files": [f.path for f in ctx.reviewable_files],
         "skipped_files": ctx.skipped,

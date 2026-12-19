@@ -61,6 +61,12 @@ class Settings(BaseSettings):
     max_pr_files: int = Field(default=60, ge=1, le=300)
     max_file_bytes: int = Field(default=200_000, ge=1_000)
 
+    # --- Static scanners (Phase 4) ---
+    # auto: Docker sandbox if Docker is reachable, else a restricted local subprocess.
+    scanner_mode: Literal["auto", "docker", "local", "off"] = "auto"
+    scanner_image: str = "devguard-scanner:1"
+    scanner_timeout_seconds: int = Field(default=180, ge=10, le=900)
+
     # --- AI (Phase 5) ---
     gemini_api_key: SecretStr | None = None
 
