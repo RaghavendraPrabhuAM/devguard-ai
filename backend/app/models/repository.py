@@ -21,7 +21,8 @@ class Repository(UUIDPrimaryKey, Timestamps, Base):
     default_branch: Mapped[str] = mapped_column(String(100), default="main")
     private: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
-    # When false, reviews run but nothing is ever posted, even after approval.
+    # When true, every opened/updated PR is reviewed automatically (webhook). When false,
+    # reviews run only when a user starts one from the dashboard.
     auto_review: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 
     owner: Mapped["User | None"] = relationship(back_populates="repositories")  # noqa: F821

@@ -1,0 +1,5 @@
+# Keep LF line endings in the repo on every OS (scripts and Dockerfiles break with CRLF)
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.pem binary

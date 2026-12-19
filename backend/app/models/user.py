@@ -37,6 +37,8 @@ class GitHubInstallation(UUIDPrimaryKey, Timestamps, Base):
     installation_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
     account_login: Mapped[str] = mapped_column(String(100), nullable=False)
     account_type: Mapped[str] = mapped_column(String(20), default="User")
+    # GitHub user id of whoever installed the App; links the installation to them at sign-in.
+    installed_by_github_id: Mapped[int | None] = mapped_column(BigInteger, index=True)
     suspended: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
     user: Mapped[User | None] = relationship(back_populates="installations")

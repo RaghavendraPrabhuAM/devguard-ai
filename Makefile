@@ -1,4 +1,4 @@
-.PHONY: up down logs backend-install backend-run migrate test test-integration lint frontend-run
+.PHONY: up down logs backend-install backend-run worker migrate test test-integration lint frontend-run
 
 up:                ## start PostgreSQL + Redis
 	docker compose up -d
@@ -18,5 +18,7 @@ test-integration:
 	cd backend && .venv/bin/pytest -m integration
 lint:
 	cd backend && .venv/bin/ruff check . && .venv/bin/ruff format --check .
+worker:             ## start the Celery worker
+	cd backend && .venv/bin/celery -A app.workers.celery_app worker -l info
 frontend-run:
 	cd frontend && npm run dev

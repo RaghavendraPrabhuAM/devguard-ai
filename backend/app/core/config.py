@@ -18,6 +18,7 @@ class Settings(BaseSettings):
         env_file=(".env", "../.env"),  # works from backend/ or repo root
         env_file_encoding="utf-8",
         extra="ignore",
+        env_ignore_empty=True,  # "GITHUB_WEBHOOK_SECRET=" in .env means unset, not ""
     )
 
     # --- General ---
@@ -40,10 +41,47 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = Field(default=60, ge=5, le=60 * 24)
     allow_password_signup: bool = True  # local email/password accounts; GitHub OAuth in Phase 3
 
-    # --- Secrets for later phases (SecretStr hides them from logs/repr) ---
-    gemini_api_key: SecretStr | None = None
+    # --- GitHub (Phase 3). SecretStr hides values from logs/repr. ---
+    github_api_url: str = "https://api.github.com"
     github_app_id: str | None = None
+    github_app_slug: str | None = None  # used to build the "Install app" link
+    # PEM text, or a path to the .pem file downloaded from the GitHub App settings page.
+    github_app_private_key: SecretStr | None = None
+    github_app_private_key_path: str | None = None
     github_webhook_secret: SecretStr | None = None
+    github_client_id: str | None = None  # OAuth: from the same GitHub App
+    github_client_secret: SecretStr | None = None
+    # Optional read-only token for reviewing PUBLIC repos before the App is set up.
+    github_token: SecretStr | None = None
+    frontend_url: str = "http://localhost:3000"
+    public_api_url: str = "http://localhost:8000"  # where GitHub redirects after OAuth
+
+    # --- Worker (Phase 3) ---
+    celery_task_always_eager: bool = False  # tests run tasks inline
+    max_pr_files: int = Field(default=60, ge=1, le=300)
+    max_file_bytes: int = Field(default=200_000, ge=1_000)
+
+    # --- AI (Phase 5) ---
+    gemini_api_key: SecretStr | None = None
+
+    @property
+    def github_app_configured(self) -> bool:
+        return bool(
+            self.github_app_id and (self.github_app_private_key or self.github_app_private_key_path)
+        )
+
+    @property
+    def github_oauth_configured(self) -> bool:
+        return bool(self.github_client_id and self.github_client_secret)
+
+    def github_private_key_pem(self) -> str | None:
+        if self.github_app_private_key:
+            # .env files can't hold newlines easily, so "\n" escapes are accepted too.
+            return self.github_app_private_key.get_secret_value().replace("\\n", "\n")
+        if self.github_app_private_key_path:
+            with open(self.github_app_private_key_path, encoding="utf-8") as fh:
+                return fh.read()
+        return None
 
     @property
     def sqlalchemy_database_url(self) -> str:
