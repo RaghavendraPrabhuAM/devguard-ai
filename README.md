@@ -2,7 +2,7 @@
 
 Multi-agent autonomous code review and application security platform. DevGuard reviews GitHub Pull Requests with six specialised AI agents (bug, security, quality, performance, tests, and verification), orchestrated by LangGraph. It backs each finding with Semgrep, Bandit, and Tree-sitter evidence and shows the results in a Next.js dashboard.
 
-> **Status:** Phase 1 of 10 (project setup) complete. See [docs/architecture.md](docs/architecture.md) for the full design and roadmap.
+> **Status:** Phase 2 of 10 (database and auth) complete. See [docs/architecture.md](docs/architecture.md) for the full design and roadmap.
 
 ## Quick start (local)
 
@@ -13,6 +13,7 @@ docker compose up -d                 # PostgreSQL + pgvector, Redis
 cd backend
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
+alembic upgrade head
 pytest && pytest -m integration
 uvicorn app.main:app --reload --port 8000
 
@@ -40,7 +41,7 @@ cd frontend && npm install && npm run dev   # http://localhost:3000
 ## Progress
 
 - [x] Phase 1: Project setup ([guide](docs/phase-1-setup.md))
-- [ ] Phase 2: FastAPI and database
+- [x] Phase 2: FastAPI and database ([guide](docs/phase-2-database-auth.md))
 - [ ] Phase 3: GitHub integration
 - [ ] Phase 4: Static scanners
 - [ ] Phase 5: AI agents

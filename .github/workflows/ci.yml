@@ -44,6 +44,7 @@ jobs:
       - run: ruff check . && ruff format --check .
       - name: Enable pgvector (CI has no init.sql mount)
         run: psql postgresql://devguard:devguard@localhost:5432/devguard -f ../infrastructure/postgres/init.sql
+      - run: alembic upgrade head && alembic check   # migrations apply and match the models
       - run: pytest
       - run: pytest -m integration
 
