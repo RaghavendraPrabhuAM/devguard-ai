@@ -36,6 +36,8 @@ __all__ = [
     "ScannerFinding",
     "ScannerRun",
     "StaticAnalysis",
+    "parse_structures",
+    "run_external_scanners",
     "run_static_analysis",
 ]
 
@@ -44,9 +46,17 @@ SEMGREP_LANGS = {"python", "javascript", "typescript", "tsx"}
 
 
 def run_static_analysis(files: list[ChangedFile], settings: Settings) -> StaticAnalysis:
+    """Both halves in one call (used by tests and simple callers)."""
+    result = parse_structures(files)
+    findings, runs = run_external_scanners(files, settings)
+    result.findings, result.runs = findings, result.runs + runs
+    return result
+
+
+def parse_structures(files: list[ChangedFile]) -> StaticAnalysis:
+    """Tree-sitter + duplicates: in-process, fast, never fails the review."""
     result = StaticAnalysis()
     files = [f for f in files if f.content is not None]
-
     started = time.monotonic()
     for f in files:
         if treesitter.supported(f.language):
@@ -67,7 +77,16 @@ def run_static_analysis(files: list[ChangedFile], settings: Settings) -> StaticA
             findings=len(result.structures),
         )
     )
+    return result
 
+
+def run_external_scanners(
+    files: list[ChangedFile], settings: Settings
+) -> tuple[list[ScannerFinding], list[ScannerRun]]:
+    """Semgrep + Bandit in the sandbox."""
+    files = [f for f in files if f.content is not None]
+    runs: list[ScannerRun] = []
+    findings: list[ScannerFinding] = []
     mode = resolve_mode(settings)
     wanted = []
     if any(f.language in SEMGREP_LANGS for f in files):
@@ -76,8 +95,8 @@ def run_static_analysis(files: list[ChangedFile], settings: Settings) -> StaticA
         wanted.append("bandit")
     if mode == "off" or not wanted:
         for name in wanted or ["semgrep", "bandit"]:
-            result.runs.append(ScannerRun(tool=name, status="skipped", detail=f"mode={mode}"))
-        return result
+            runs.append(ScannerRun(tool=name, status="skipped", detail=f"mode={mode}"))
+        return findings, runs
 
     safe_files = {}
     for f in files:
@@ -89,16 +108,15 @@ def run_static_analysis(files: list[ChangedFile], settings: Settings) -> StaticA
 
     with workspace(safe_files) as ws:
         for name in wanted:
-            findings, run = run_scanner(name, settings, mode, ws)
-            result.findings.extend(findings)
-            result.runs.append(run)
+            hits, run = run_scanner(name, settings, mode, ws)
+            findings.extend(hits)
+            runs.append(run)
 
     added = {f.path: f.added_lines for f in files}
-    for hit in result.findings:
+    for hit in findings:
         lines = added.get(hit.file_path, set())
         hit.in_diff = any(hit.start_line <= ln <= hit.end_line for ln in lines)
-    result.findings = _dedupe(result.findings)
-    return result
+    return _dedupe(findings), runs
 
 
 def _dedupe(findings: list[ScannerFinding]) -> list[ScannerFinding]:

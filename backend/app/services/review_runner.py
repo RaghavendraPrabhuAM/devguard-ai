@@ -1,104 +1,115 @@
-"""Runs one review: called by the Celery task, or directly in tests.
+"""Runs one review through the LangGraph workflow. Called by the Celery task (or tests).
 
-Phase 3: load the run, fetch the PR context from GitHub, store a summary.
-Phases 4-6 plug scanners, agents and the LangGraph workflow into `analyse`.
+Checkpointing: the graph's thread_id is the review run id. After every node, LangGraph saves
+the state in PostgreSQL. If the worker dies mid-review, Celery redelivers the task
+(acks_late), we see the run is still "running" with a saved checkpoint, and we RESUME from the
+last completed node instead of starting again (no repeated LLM spend).
 """
 
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 
 from sqlalchemy.orm import Session
 
+from app.agents import AgentSet, build_agents
 from app.core.config import Settings, get_settings
 from app.database.session import get_sessionmaker
-from app.integrations.github import GitHubClient, GitHubError
-from app.models import Repository, ReviewRun, ReviewStatus
+from app.integrations.github import GitHubError
+from app.models import ReviewRun, ReviewStatus
 from app.services import audit
 from app.services import reviews as review_service
 from app.services.github_access import client_for_repository
-from app.services.pr_context import PRContext, fetch_pr_context
+from app.workflows.review_graph import WorkflowDeps, build_review_graph
 
 logger = logging.getLogger(__name__)
 
-ClientFactory = Callable[[Settings, Repository], GitHubClient]
+FINAL = (ReviewStatus.completed, ReviewStatus.failed, ReviewStatus.cancelled)
+
+
+@contextmanager
+def postgres_checkpointer(settings: Settings) -> Iterator[object]:
+    from langgraph.checkpoint.postgres import PostgresSaver
+
+    with PostgresSaver.from_conn_string(settings.database_url) as saver:
+        saver.setup()  # creates/migrates LangGraph's own checkpoint tables; idempotent
+        yield saver
 
 
 def run_review(
     review_run_id: str | uuid.UUID,
     session_factory: Callable[[], Session] | None = None,
-    client_factory: ClientFactory | None = None,
+    client_factory=None,
     settings: Settings | None = None,
+    agents: AgentSet | None = None,
+    checkpointer=None,
+    retriever=None,
+    on_node: Callable[[str], None] | None = None,
 ) -> str:
     settings = settings or get_settings()
     session_factory = session_factory or get_sessionmaker()
-    client_factory = client_factory or client_for_repository
+    run_id = str(review_run_id)
 
     with session_factory() as db:
-        run = db.get(ReviewRun, uuid.UUID(str(review_run_id)))
+        run = db.get(ReviewRun, uuid.UUID(run_id))
         if run is None:
-            logger.warning("Review run %s not found", review_run_id)
+            logger.warning("Review run %s not found", run_id)
             return "missing"
-        if run.status != ReviewStatus.queued:
-            return run.status.value  # already handled (duplicate delivery or retry)
-        pr = run.pull_request
-        repo = pr.repository
+        if run.status in FINAL:
+            return run.status.value  # duplicate delivery of a finished run
+        resuming = run.status == ReviewStatus.running
         review_service.mark_run(db, run, ReviewStatus.running)
-        run.current_step = "fetch_context"
         db.commit()
 
-        try:
-            with client_factory(settings, repo) as client:
-                ctx = fetch_pr_context(client, settings, repo.full_name, pr.number)
-            _update_pr(pr, ctx)
-            run.head_sha = ctx.head_sha
-            analyse(db, run, ctx, settings)
-            review_service.mark_run(db, run, ReviewStatus.completed)
-            run.current_step = "done"
-        except GitHubError as exc:
-            db.rollback()
-            review_service.mark_run(db, run, ReviewStatus.failed, error=str(exc))
-        except Exception as exc:  # the run must never stay "running" forever
-            logger.exception("Review %s crashed", run.id)
-            db.rollback()
-            review_service.mark_run(db, run, ReviewStatus.failed, error=type(exc).__name__)
+    if retriever is None:
+        from app.rag.retriever import default_retriever
+
+        retriever = default_retriever(settings, session_factory)
+    deps = WorkflowDeps(
+        settings=settings,
+        session_factory=session_factory,
+        client_factory=client_factory or client_for_repository,
+        agents=agents or build_agents(settings),
+        retriever=retriever,
+        on_node=on_node or (lambda name: None),
+    )
+    config = {"configurable": {"thread_id": run_id}}
+
+    try:
+        if checkpointer is not None:
+            _invoke(deps, checkpointer, config, run_id, resuming)
+        else:
+            with postgres_checkpointer(settings) as saver:
+                _invoke(deps, saver, config, run_id, resuming)
+        status, error = ReviewStatus.completed, None
+    except GitHubError as exc:
+        status, error = ReviewStatus.failed, str(exc)
+    except Exception as exc:  # never leave a run stuck in "running"
+        logger.exception("Review %s crashed", run_id)
+        status, error = ReviewStatus.failed, f"{type(exc).__name__}: {str(exc)[:300]}"
+
+    with session_factory() as db:
+        run = db.get(ReviewRun, uuid.UUID(run_id))
+        review_service.mark_run(db, run, status, error=error)
+        run.current_step = "done" if status == ReviewStatus.completed else run.current_step
         audit.record(
             db,
-            f"review.{run.status.value}",
+            f"review.{status.value}",
             actor_label="worker",
             target_type="review_run",
             target_id=run.id,
-            details={"repository": repo.full_name, "pr": pr.number},
+            details={"pr": run.pull_request.number, "findings": len(run.findings)},
         )
         db.commit()
-        return run.status.value
+    return status.value
 
 
-def analyse(db: Session, run: ReviewRun, ctx: PRContext, settings: Settings) -> None:
-    """Phase 4: fetch summary + static analysis. Replaced by the LangGraph workflow (Phase 6)."""
-    from app.scanners import run_static_analysis
-
-    run.current_step = "run_scanners"
-    db.commit()
-    static = run_static_analysis(ctx.reviewable_files, settings)
-    run.summary = {
-        "scanner_runs": [r.model_dump() for r in static.runs],
-        "scanner_findings": [f.model_dump(mode="json") for f in static.findings[:200]],
-        "functions_parsed": sum(len(s.functions) for s in static.structures),
-        "duplicate_blocks": len(static.duplicates),
-        "files_fetched": len(ctx.files),
-        "reviewable_files": [f.path for f in ctx.reviewable_files],
-        "skipped_files": ctx.skipped,
-        "languages": sorted({f.language for f in ctx.files if f.language}),
-        "lines_added": sum(f.additions for f in ctx.files),
-    }
-
-
-def _update_pr(pr, ctx: PRContext) -> None:
-    pr.title = ctx.title[:500]
-    pr.author_login = ctx.author
-    pr.head_sha = ctx.head_sha
-    pr.base_sha = ctx.base_sha
-    pr.head_ref = ctx.head_ref
-    pr.base_ref = ctx.base_ref
-    pr.html_url = ctx.html_url
+def _invoke(deps: WorkflowDeps, saver, config: dict, run_id: str, resuming: bool) -> None:
+    graph = build_review_graph(deps, checkpointer=saver)
+    snapshot = graph.get_state(config)
+    if resuming and snapshot.next:
+        logger.info("Resuming review %s at %s", run_id, list(snapshot.next))
+        graph.invoke(None, config)
+    else:
+        graph.invoke({"run_id": run_id}, config)

@@ -1,9 +1,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 
-from app.api.deps import CurrentUser, DbDep, not_found
+from app.api.deps import CurrentUser, DbDep, SettingsDep, not_found
+from app.integrations.github import GitHubError
 from app.schemas import (
     AuditLogOut,
     FindingOut,
@@ -14,6 +16,7 @@ from app.schemas import (
 )
 from app.services import audit
 from app.services import reviews as review_service
+from app.services.publish import PublishError, publish_review
 
 router = APIRouter(tags=["reviews"])
 
@@ -69,3 +72,43 @@ def my_audit_logs(
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     return audit.list_for_user(db, user.id, limit, offset)
+
+
+class PublishRequest(BaseModel):
+    finding_ids: list[uuid.UUID] = Field(min_length=1, max_length=50)
+
+
+def get_publish_client_factory():
+    from app.services.github_access import client_for_repository
+
+    return client_for_repository
+
+
+@router.post("/reviews/{run_id}/publish")
+def publish(
+    run_id: uuid.UUID,
+    body: PublishRequest,
+    db: DbDep,
+    settings: SettingsDep,
+    user: CurrentUser,
+    client_factory: Annotated[object, Depends(get_publish_client_factory)],
+):
+    """Post approved findings to the PR as one GitHub review. Human-triggered only."""
+    run = review_service.get_review_run_for_user(db, user, run_id)
+    if run is None:
+        raise not_found("Review")
+    repo = run.pull_request.repository
+    if repo.installation is None or not settings.github_app_configured:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Install the DevGuard GitHub App on this repository to publish comments",
+        )
+    try:
+        with client_factory(settings, repo) as client:
+            result = publish_review(db, settings, user, run, body.finding_ids, client)
+    except PublishError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+    except GitHubError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"GitHub error {exc.status}") from None
+    db.commit()
+    return result
