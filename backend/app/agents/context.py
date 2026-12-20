@@ -24,6 +24,7 @@ class Guidance:
     content: str
     url: str | None = None
     score: float = 0.0
+    cwe: list[str] = field(default_factory=list)  # CWE ids this guidance is about
 
 
 @dataclass

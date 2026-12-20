@@ -21,8 +21,14 @@ def _no_real_llm(monkeypatch):
     """Tests never call Gemini, even when a real GEMINI_API_KEY is in .env: they would be slow,
     cost quota and give different answers each run. Tests that need an LLM pass a fake one."""
     import app.agents as agents_pkg
+    import app.api.v1.guidelines as guidelines_api
+    import app.mcp_server as mcp_server
+    import app.rag.retriever as retriever
+    from app.rag.embeddings import HashingEmbedder
 
     monkeypatch.setattr(agents_pkg, "build_llm", lambda settings: None)
+    for module in (retriever, mcp_server, guidelines_api):  # embeddings too: offline hashing
+        monkeypatch.setattr(module, "build_embedder", lambda settings: HashingEmbedder())
 
 
 @pytest.fixture

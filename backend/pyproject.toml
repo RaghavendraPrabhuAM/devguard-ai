@@ -33,6 +33,8 @@ dependencies = [
     "langgraph>=1.3,<1.4",
     "langgraph-checkpoint-postgres>=3.3,<4",
     "psycopg-pool>=3.2,<4",
+    # Phase 7: MCP tool server. semgrep pins mcp 1.x, so stay on the 1.x FastMCP API.
+    "mcp>=1.29,<2",
 ]
 
 [project.optional-dependencies]
@@ -51,6 +53,7 @@ include = ["app*"]
 
 [tool.setuptools.package-data]
 "app.scanners" = ["rules/*.yml"]
+"app.rag" = ["knowledge/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

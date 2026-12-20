@@ -10,6 +10,10 @@ backend-install:
 	cd backend && python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 migrate:            ## apply database migrations
 	cd backend && .venv/bin/alembic upgrade head
+rag-ingest:         ## embed the guideline documents into pgvector
+	cd backend && .venv/bin/python -m app.rag.ingest
+mcp:                ## run the read-only MCP server over stdio (needs MCP_USER_EMAIL)
+	cd backend && .venv/bin/python -m app.mcp_server
 backend-run:
 	cd backend && .venv/bin/uvicorn app.main:app --reload --port 8000
 test:

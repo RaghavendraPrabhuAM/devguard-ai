@@ -172,10 +172,10 @@ class BaseAgent:
         f = inp.file(path)
         lines = (f.content or "").splitlines() if f else []
         snippet = "\n".join(lines[start - 1 : end])[:2000]
-        refs = [
-            {"source": g.source, "title": g.title, "url": g.url}
-            for g in inp.guidance.get(self.name, [])[:3]
-        ]
+        # Cite guidance about this finding's CWE; without a CWE, only the best match.
+        guidance = inp.guidance.get(self.name, [])
+        cited = [g for g in guidance if cwe and str(cwe) in g.cwe] if cwe else guidance[:1]
+        refs = [{"source": g.source, "title": g.title, "url": g.url} for g in cited[:2]]
         return CandidateFinding(
             agent=self.name,
             category=self.category,

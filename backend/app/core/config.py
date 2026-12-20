@@ -74,6 +74,14 @@ class Settings(BaseSettings):
     llm_temperature: float = Field(default=0.1, ge=0, le=1)
     agent_max_code_chars: int = Field(default=60_000, ge=5_000)  # per agent prompt
 
+    # --- RAG (Phase 7) ---
+    rag_enabled: bool = True
+    # Gemini embeddings when a key is set, otherwise a local hashing embedder (labelled).
+    embedding_model: str = "gemini-embedding-001"
+    rag_top_k: int = Field(default=3, ge=1, le=10)
+    # MCP server (read-only tools for AI assistants); acts as this DevGuard user.
+    mcp_user_email: str | None = None
+
     @property
     def github_app_configured(self) -> bool:
         return bool(
