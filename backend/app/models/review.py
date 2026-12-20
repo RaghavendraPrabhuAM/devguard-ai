@@ -71,7 +71,6 @@ class ReviewRun(UUIDPrimaryKey, Timestamps, Base):
         return self.pull_request.html_url if self.pull_request else None
 
 
-
 class AgentExecution(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "agent_executions"
 

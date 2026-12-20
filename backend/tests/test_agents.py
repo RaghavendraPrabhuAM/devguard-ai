@@ -405,3 +405,14 @@ def test_no_api_key_means_no_llm():
 
     assert build_llm(Settings()) is None or Settings().gemini_api_key is not None
     assert isinstance(build_llm(Settings(gemini_api_key="k")), GeminiLLM)
+
+
+def test_test_suggestions_are_mapped_back_to_source_files(review_input):
+    from app.agents.testgen import TestGenerationAgent
+
+    inp = review_input
+    src = inp.files[0].path
+    stem = src.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    assert TestGenerationAgent.source_path(inp, src, None) == src
+    assert TestGenerationAgent.source_path(inp, f"tests/test_{stem}.py", None) == src
+    assert TestGenerationAgent.source_path(inp, "tests/test_unrelated.py", "nope") is None

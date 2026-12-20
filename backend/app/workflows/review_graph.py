@@ -166,6 +166,7 @@ def build_review_graph(deps: WorkflowDeps, checkpointer=None):
         verifier = deps.agents.verifier
         candidates = [CandidateFinding.model_validate(c) for c in state.get("candidates", [])]
         result = verifier.run(_review_input(state), candidates)
+        _cite_by_cwe(deps, result.findings)
         return {
             "verification": result.model_dump(mode="json"),
             "dropped": getattr(verifier, "dropped_reasons", []),
@@ -216,6 +217,22 @@ def build_review_graph(deps: WorkflowDeps, checkpointer=None):
     g.add_edge("generate_report", "store_results")
     g.add_edge("store_results", END)
     return g.compile(checkpointer=checkpointer)
+
+
+def _cite_by_cwe(deps: WorkflowDeps, findings: list) -> None:
+    """Give findings with a CWE but no reference the knowledge-base document for that CWE."""
+    cite = getattr(deps.retriever, "cite", None)
+    missing = {f.cwe_id.upper() for f in findings if f.cwe_id and not f.references}
+    if cite is None or not missing:
+        return
+    try:
+        refs = cite(missing)
+    except Exception as exc:  # citations are a bonus, never a failure
+        logger.warning("CWE citation lookup failed: %s", exc)
+        return
+    for f in findings:
+        if f.cwe_id and not f.references and f.cwe_id.upper() in refs:
+            f.references = [refs[f.cwe_id.upper()]]
 
 
 def _uuid(value: str):

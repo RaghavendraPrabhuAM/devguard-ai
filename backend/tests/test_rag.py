@@ -159,3 +159,11 @@ def test_mcp_server_tools_are_read_only_and_scoped(api, db, auth_headers, knowle
     assert hits[0]["title"].startswith("OS Command Injection")
     assert call("get_review", review_id=str(uuid.uuid4())) == {"error": "review not found"}
     assert call("list_reviews") == []
+
+
+@pytest.mark.integration
+def test_cite_finds_document_by_exact_cwe(db, knowledge):
+    refs = Retriever(E, lambda: db).cite({"CWE-918", "CWE-78", "CWE-99999"})
+    assert refs["CWE-918"]["title"].startswith("Server Side Request Forgery")
+    assert refs["CWE-78"]["url"].startswith("https://cheatsheetseries.owasp.org/")
+    assert "CWE-99999" not in refs

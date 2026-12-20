@@ -54,6 +54,7 @@ include = ["app*"]
 [tool.setuptools.package-data]
 "app.scanners" = ["rules/*.yml"]
 "app.rag" = ["knowledge/*.md"]
+"app" = ["demo_data/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

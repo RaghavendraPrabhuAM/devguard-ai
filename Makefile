@@ -24,5 +24,7 @@ lint:
 	cd backend && .venv/bin/ruff check . && .venv/bin/ruff format --check .
 worker:             ## start the Celery worker
 	cd backend && .venv/bin/celery -A app.workers.celery_app worker -l info
+demo:               ## create a demo repository and review it (EMAIL=you@example.com)
+	cd backend && .venv/bin/python -m app.demo --email $(EMAIL)
 frontend-run:
 	cd frontend && npm run dev

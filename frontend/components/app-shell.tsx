@@ -63,14 +63,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (token === null) router.replace("/login");
   }, [token, router]);
 
-  if (!token) {
-    return (
-      <div className="mx-auto max-w-6xl px-6">
-        <Spinner label={token === null ? "Redirecting to sign in" : "Loading"} />
-      </div>
-    );
-  }
-
+  // {children} is always rendered (Next.js validates every segment for instant navigation);
+  // signed-out visitors only see a spinner while they are redirected to /login.
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/90 backdrop-blur">
@@ -84,10 +78,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Suspense fallback={<nav />}>
             <NavLinks />
           </Suspense>
-          <UserMenu />
+          {token && <UserMenu />}
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
+        {token === null && <Spinner label="Redirecting to sign in" />}
+        <div className={token === null ? "hidden" : undefined}>{children}</div>
+      </main>
     </div>
   );
 }

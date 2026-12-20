@@ -105,6 +105,28 @@ class Retriever:
                 for agent, vec in zip(agents, vectors, strict=True)
             }
 
+    def cite(self, cwes: set[str]) -> dict[str, dict[str, str | None]]:
+        """A reference for each CWE id, by exact CWE tag (no similarity guessing). Used after
+        verification for findings whose CWE was not covered by the retrieved guidance."""
+        out: dict[str, dict[str, str | None]] = {}
+        if not cwes:
+            return out
+        with self.session_factory() as db:
+            for cwe in sorted(cwes):
+                row = db.execute(
+                    select(RagChunk, RagDocument)
+                    .join(RagDocument)
+                    .where(RagChunk.details["embedder"].astext == self.embedder.name)
+                    .where(RagChunk.details["cwe"].contains([cwe]))
+                    .order_by(RagChunk.chunk_index)
+                    .limit(1)
+                ).first()
+                if row:
+                    chunk, doc = row
+                    title = f"{doc.title}: {chunk.heading}" if chunk.heading else doc.title
+                    out[cwe] = {"source": doc.source, "title": title, "url": doc.url}
+        return out
+
 
 def default_retriever(settings: Settings, session_factory: Callable[[], Session]):
     if not settings.rag_enabled:

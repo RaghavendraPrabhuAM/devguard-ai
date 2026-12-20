@@ -134,7 +134,6 @@ export function LoginForm() {
 /** GitHub OAuth lands here with the DevGuard token in the URL fragment (never sent to a server). */
 export function GitHubCallback() {
   const router = useRouter();
-  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
@@ -144,13 +143,9 @@ export function GitHubCallback() {
       tokenStore.set(token);
       router.replace("/dashboard");
     } else {
-      setFailed(true);
+      router.replace("/login?error=github");
     }
   }, [router]);
 
-  return failed ? (
-    <ErrorBox message="Sign-in did not complete. Go back to the sign-in page and try again." />
-  ) : (
-    <Spinner label="Signing you in" />
-  );
+  return <Spinner label="Signing you in" />;
 }

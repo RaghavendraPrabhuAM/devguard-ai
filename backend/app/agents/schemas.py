@@ -38,7 +38,7 @@ class LLMFindings(BaseModel):
 
 
 class LLMTestSuggestion(BaseModel):
-    file_path: str
+    file_path: str = Field(description="Path of the SOURCE file under test, exactly as given")
     target_function: str
     description: str = Field(description="What behaviour/edge case the test checks")
     test_code: str = Field(description="A complete pytest/jest test, never executed by DevGuard")
