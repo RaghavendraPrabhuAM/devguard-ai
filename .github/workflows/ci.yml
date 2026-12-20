@@ -47,6 +47,14 @@ jobs:
       - run: alembic upgrade head && alembic check   # migrations apply and match the models
       - run: pytest
       - run: pytest -m integration
+      - run: pytest -m benchmark          # precision/recall guard on evaluation/cases
+      - run: bandit -q -r app -lll        # no high-severity issues in our own code
+      - name: Dependency audit (accepted risks are explained in docs/security.md)
+        run: >-
+          pip-audit --skip-editable
+          --ignore-vuln CVE-2026-59951 --ignore-vuln CVE-2026-116685
+          --ignore-vuln CVE-2026-116684 --ignore-vuln CVE-2026-116686
+          --ignore-vuln CVE-2026-115563 --ignore-vuln CVE-2026-132276
 
   frontend:
     runs-on: ubuntu-latest
@@ -61,5 +69,6 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npm audit --omit=dev
       - run: npm run lint
       - run: npm run build

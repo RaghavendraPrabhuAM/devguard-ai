@@ -31,6 +31,16 @@ def _no_real_llm(monkeypatch):
         monkeypatch.setattr(module, "build_embedder", lambda settings: HashingEmbedder())
 
 
+@pytest.fixture(autouse=True)
+def memory_rate_limiter(monkeypatch):
+    """A fresh in-memory rate limiter per test (no Redis needed, no counts leak between tests)."""
+    from app.core import ratelimit
+
+    limiter = ratelimit.RateLimiter(ratelimit.MemoryBackend())
+    monkeypatch.setattr(ratelimit, "_redis_limiter", lambda url, enabled: limiter)
+    return limiter
+
+
 @pytest.fixture
 def client() -> TestClient:
     return TestClient(create_app())

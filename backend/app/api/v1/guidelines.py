@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, DbDep, SettingsDep
+from app.core.ratelimit import limit_by_user
 from app.models import RagChunk, RagDocument
 from app.rag.embeddings import Embedder, build_embedder
 from app.rag.retriever import search
@@ -30,7 +31,7 @@ def list_guidelines(db: DbDep, user: CurrentUser):
     ]
 
 
-@router.get("/search")
+@router.get("/search", dependencies=[limit_by_user("guideline_search", 30, 60)])
 def search_guidelines(
     db: DbDep,
     user: CurrentUser,

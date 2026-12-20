@@ -38,7 +38,8 @@ def _files() -> dict[str, str]:
 
 
 def _head_sha(files: dict[str, str]) -> str:
-    return hashlib.sha1("".join(files.values()).encode()).hexdigest()  # noqa: S324 (id only)
+    data = "".join(files.values()).encode()
+    return hashlib.sha1(data, usedforsecurity=False).hexdigest()  # a commit-like id
 
 
 def _pr(files: dict[str, str]) -> dict:

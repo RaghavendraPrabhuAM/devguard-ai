@@ -17,9 +17,10 @@ import time
 
 from app.agents.base import SECURITY_PREAMBLE, SIMULATED_MODEL
 from app.agents.context import ReviewInput, numbered
+from app.agents.cwe import is_generic, same_cwe
 from app.agents.llm import LLM, LLMError
 from app.agents.schemas import AgentRunResult, CandidateFinding, LLMVerification
-from app.models.enums import Severity
+from app.models.enums import FindingCategory, Severity
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,8 @@ class VerificationAgent:
             agents = set(twin.evidence.get("also_reported_by", [])) | {f.agent}
             twin.evidence["also_reported_by"] = sorted(agents - {twin.agent})
             twin.confidence = min(1.0, twin.confidence + 0.05)  # independent agreement
-            twin.cwe_id = twin.cwe_id or f.cwe_id
+            if not twin.cwe_id or (is_generic(twin.cwe_id) and f.cwe_id):
+                twin.cwe_id = f.cwe_id  # keep the most specific CWE
             twin.scanner_rule_id = twin.scanner_rule_id or f.scanner_rule_id
             dropped.append((f, f"duplicate of {twin.agent}: {twin.title}"))
         return kept, dropped
@@ -201,5 +203,14 @@ def _same_issue(a: CandidateFinding, b: CandidateFinding) -> bool:
     if a.start_line > b.end_line + 1 or b.start_line > a.end_line + 1:
         return False
     if a.cwe_id and b.cwe_id:
-        return a.cwe_id == b.cwe_id
+        if same_cwe(a.cwe_id, b.cwe_id):
+            return True
+        # Two scanners flagging the same line under different CWE labels (or one of them a
+        # catch-all like CWE-20) is almost always one issue, e.g. Bandit's CWE-78 for eval().
+        both_scanner = bool(a.scanner_rule_id and b.scanner_rule_id)
+        return (
+            a.category == b.category == FindingCategory.security
+            and a.start_line == b.start_line
+            and (both_scanner or is_generic(a.cwe_id) or is_generic(b.cwe_id))
+        )
     return a.category == b.category

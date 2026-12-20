@@ -42,6 +42,7 @@ dev = [
     "pytest>=9.2,<10",
     "httpx2>=2.18,<3",
     "ruff>=0.17,<0.18",
+    "pip-audit>=2.9,<3",
 ]
 
 [build-system]
@@ -58,13 +59,16 @@ include = ["app*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra -m 'not integration'"
-markers = ["integration: needs real PostgreSQL and Redis (docker compose up -d)"]
+addopts = "-ra -m 'not integration and not benchmark'"
+markers = [
+    "integration: needs real PostgreSQL and Redis (docker compose up -d)",
+    "benchmark: precision/recall on evaluation/cases (slow, runs Semgrep per file)",
+]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["migrations/versions", "tests/fixtures"]  # generated / deliberately bad code
+extend-exclude = ["migrations/versions", "tests/fixtures", "evaluation/cases"]  # generated / deliberately bad code
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S"]

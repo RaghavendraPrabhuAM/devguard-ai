@@ -63,7 +63,8 @@ class FakeGitHub:
         if path.endswith("/pulls/7/files"):
             out = []
             for name, text in self.files.items():
-                patch = PATCH_PY if name.endswith(".py") else "@@ -0,0 +1 @@\n+x"
+                lines = text.splitlines()  # the whole file is new: every line is added
+                patch = f"@@ -0,0 +1,{len(lines)} @@\n" + "\n".join("+" + ln for ln in lines)
                 out.append(
                     {"filename": name, "status": "added", "additions": text.count("\n") + 1,
                      "deletions": 0, "patch": patch}

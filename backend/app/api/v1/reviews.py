@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentUser, DbDep, SettingsDep, not_found
+from app.core.ratelimit import limit_by_user
 from app.integrations.github import GitHubError
 from app.schemas import (
     AuditLogOut,
@@ -84,7 +85,7 @@ def get_publish_client_factory():
     return client_for_repository
 
 
-@router.post("/reviews/{run_id}/publish")
+@router.post("/reviews/{run_id}/publish", dependencies=[limit_by_user("publish", 10, 60)])
 def publish(
     run_id: uuid.UUID,
     body: PublishRequest,

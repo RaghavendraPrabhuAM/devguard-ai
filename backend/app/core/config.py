@@ -74,6 +74,12 @@ class Settings(BaseSettings):
     llm_temperature: float = Field(default=0.1, ge=0, le=1)
     agent_max_code_chars: int = Field(default=60_000, ge=5_000)  # per agent prompt
 
+    # --- Hardening (Phase 9) ---
+    rate_limit_enabled: bool = True
+    # Number of reverse proxies in front of the API that append to X-Forwarded-For (Nginx: 1).
+    # 0 = use the socket address and ignore X-Forwarded-For (it can be forged).
+    trusted_proxy_hops: int = Field(default=0, ge=0, le=5)
+
     # --- RAG (Phase 7) ---
     rag_enabled: bool = True
     # Gemini embeddings when a key is set, otherwise a local hashing embedder (labelled).

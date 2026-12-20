@@ -39,8 +39,8 @@ def find_duplicates(files: list[SourceFile], window: int = WINDOW, limit: int = 
             chunk = norm[i : i + window]
             if sum(len(text) for _, text in chunk) < 120:  # skip trivial boilerplate
                 continue
-            digest = hashlib.sha1(  # noqa: S324  fingerprint, not security
-                "\n".join(text for _, text in chunk).encode()
+            digest = hashlib.sha1(  # a fingerprint, not a security use
+                "\n".join(text for _, text in chunk).encode(), usedforsecurity=False
             ).hexdigest()
             first_line, last_line = chunk[0][0], chunk[-1][0]
             if digest in seen:

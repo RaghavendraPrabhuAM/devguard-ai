@@ -11,6 +11,7 @@ from fastapi.responses import RedirectResponse
 
 from app.api.deps import CurrentUser, DbDep, SettingsDep, not_found
 from app.api.v1.webhooks import get_review_enqueuer
+from app.core.ratelimit import limit_by_ip, limit_by_user
 from app.core.security import TOKEN_TYPE_OAUTH_STATE, InvalidTokenError, create_token, decode_token
 from app.integrations.github import GitHubClient, GitHubError
 from app.integrations.github.client import exchange_oauth_code
@@ -44,7 +45,7 @@ def github_status(settings: SettingsDep):
     }
 
 
-@router.get("/auth/github/login")
+@router.get("/auth/github/login", dependencies=[limit_by_ip("github_login", 20, 300)])
 def github_login(settings: SettingsDep):
     if not settings.github_oauth_configured:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "GitHub sign-in not configured")
@@ -130,6 +131,7 @@ def github_callback(
     response_model=ReviewRunOut,
     status_code=status.HTTP_202_ACCEPTED,
     tags=["reviews"],
+    dependencies=[limit_by_user("start_review", 30, 3600)],
 )
 def start_review(
     repo_id: uuid.UUID,

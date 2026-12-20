@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Request, status
 
 from app.api.deps import CurrentUser, DbDep, SettingsDep
+from app.core.ratelimit import limit_by_ip
 from app.core.security import create_token
 from app.schemas import LoginRequest, RegisterRequest, TokenResponse, UserOut
 from app.services import audit, users
@@ -15,7 +16,12 @@ def _token_for(settings, user) -> TokenResponse:
     )
 
 
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=TokenResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[limit_by_ip("register", 5, 3600)],
+)
 def register(body: RegisterRequest, db: DbDep, settings: SettingsDep, request: Request):
     if not settings.allow_password_signup:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Password sign-up is disabled")
@@ -36,7 +42,7 @@ def register(body: RegisterRequest, db: DbDep, settings: SettingsDep, request: R
     return _token_for(settings, user)
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse, dependencies=[limit_by_ip("login", 10, 300)])
 def login(body: LoginRequest, db: DbDep, settings: SettingsDep, request: Request):
     user = users.authenticate(db, body.email, body.password)
     ip = request.client.host if request.client else None

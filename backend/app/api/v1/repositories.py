@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import CurrentUser, DbDep, not_found
+from app.core.ratelimit import limit_by_user
 from app.schemas import PullRequestOut, RepositoryCreate, RepositoryOut, RepositoryUpdate
 from app.services import audit
 from app.services import repositories as repo_service
@@ -15,7 +16,12 @@ def list_repositories(db: DbDep, user: CurrentUser):
     return repo_service.list_repositories(db, user)
 
 
-@router.post("", response_model=RepositoryOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=RepositoryOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[limit_by_user("add_repository", 30, 3600)],
+)
 def add_repository(body: RepositoryCreate, db: DbDep, user: CurrentUser):
     """Add a repository by name. Normally repositories arrive automatically when the GitHub App
     is installed (Phase 3); this endpoint is for local testing and manual reviews."""

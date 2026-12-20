@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 
 from app.api.deps import DbDep, SettingsDep
+from app.core.ratelimit import limit_by_ip
 from app.integrations.github import verify_signature
 from app.services.webhooks import handle_event
 
@@ -31,7 +32,11 @@ def get_review_enqueuer() -> Callable[[str], None]:
     return enqueue_review
 
 
-@router.post("/github", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/github",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[limit_by_ip("webhook", 600, 60)],
+)
 async def github_webhook(
     request: Request,
     db: DbDep,

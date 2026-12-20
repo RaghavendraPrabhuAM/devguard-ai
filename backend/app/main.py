@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import health
 from app.api.v1 import api_router
 from app.core.config import get_settings
+from app.core.headers import SecurityHeadersMiddleware
 from app.core.logging import configure_logging
 
 
@@ -18,6 +19,7 @@ def create_app() -> FastAPI:
         version="0.1.0",
         description="Multi-agent autonomous code review and application security platform",
     )
+    app.add_middleware(SecurityHeadersMiddleware, hsts=settings.environment == "production")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
