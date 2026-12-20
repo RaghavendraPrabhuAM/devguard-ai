@@ -57,6 +57,7 @@ def list_review_runs(
     if pull_request_id:
         stmt = stmt.where(ReviewRun.pull_request_id == pull_request_id)
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    stmt = stmt.options(selectinload(ReviewRun.pull_request).selectinload(PullRequest.repository))
     rows = db.scalars(stmt.order_by(ReviewRun.created_at.desc()).limit(limit).offset(offset))
     return list(rows), total
 

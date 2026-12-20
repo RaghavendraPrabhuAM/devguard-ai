@@ -152,6 +152,11 @@ class ReviewRunOut(ORMModel):
     error: str | None
     summary: dict[str, Any]
     created_at: datetime
+    # Denormalised for lists and headers (from the pull request; loaded eagerly)
+    repository_full_name: str | None = None
+    pr_number: int | None = None
+    pr_title: str | None = None
+    pr_url: str | None = None
 
 
 class ReviewRunDetail(ReviewRunOut):

@@ -54,6 +54,23 @@ class ReviewRun(UUIDPrimaryKey, Timestamps, Base):
         back_populates="review_run", cascade="all, delete-orphan"
     )
 
+    @property
+    def repository_full_name(self) -> str | None:
+        return self.pull_request.repository.full_name if self.pull_request else None
+
+    @property
+    def pr_number(self) -> int | None:
+        return self.pull_request.number if self.pull_request else None
+
+    @property
+    def pr_title(self) -> str | None:
+        return self.pull_request.title if self.pull_request else None
+
+    @property
+    def pr_url(self) -> str | None:
+        return self.pull_request.html_url if self.pull_request else None
+
+
 
 class AgentExecution(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "agent_executions"
