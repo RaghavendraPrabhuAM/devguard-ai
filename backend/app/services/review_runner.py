@@ -32,7 +32,9 @@ FINAL = (ReviewStatus.completed, ReviewStatus.failed, ReviewStatus.cancelled)
 def postgres_checkpointer(settings: Settings) -> Iterator[object]:
     from langgraph.checkpoint.postgres import PostgresSaver
 
-    with PostgresSaver.from_conn_string(settings.database_url) as saver:
+    # psycopg wants a plain libpq URL, not SQLAlchemy's "postgresql+psycopg://" form.
+    url = settings.sqlalchemy_database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+    with PostgresSaver.from_conn_string(url) as saver:
         saver.setup()  # creates/migrates LangGraph's own checkpoint tables; idempotent
         yield saver
 

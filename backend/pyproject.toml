@@ -29,6 +29,10 @@ dependencies = [
     "semgrep>=1.190,<2",
     # Phase 5: AI agents
     "google-genai>=3.12,<4",
+    # Phase 6: workflow orchestration with durable checkpoints
+    "langgraph>=1.3,<1.4",
+    "langgraph-checkpoint-postgres>=3.3,<4",
+    "psycopg-pool>=3.2,<4",
 ]
 
 [project.optional-dependencies]

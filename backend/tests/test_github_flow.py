@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import select
 
 from app.api.v1.webhooks import get_review_enqueuer
@@ -127,16 +128,18 @@ def test_worker_fetches_context_and_completes(api, queued, db):
     run_id = _post(api, "pull_request", _pr_event(), "w1").json()["review_run_id"]
     fake = FakeGitHub()
     status = run_review(run_id, session_factory=lambda: db, client_factory=fake.client_factory(),
-                        settings=SETTINGS)  # fmt: skip
+                        settings=SETTINGS, checkpointer=InMemorySaver())  # fmt: skip
     assert status == "completed"
     run = db.scalar(select(ReviewRun).where(ReviewRun.delivery_id == "w1"))
-    assert run.summary["reviewable_files"] == ["app/users.py"]
-    hits = {(f["tool"], f["cwe"]) for f in run.summary["scanner_findings"]}
-    assert ("semgrep", "CWE-89") in hits  # the fake PR adds a SQL injection
+    assert run.summary["files_reviewed"] == ["app/users.py"]
+    assert run.summary["scanner_hits"] >= 1
+    # the fake PR adds a SQL injection: a verified finding backed by the scanner
+    assert any(f.cwe_id == "CWE-89" and f.scanner_rule_id for f in run.findings)
+    assert run.current_step == "done" and run.report_markdown
     assert run.started_at and run.completed_at
     # running it again is a no-op (idempotent on redelivery)
     assert run_review(run_id, session_factory=lambda: db, client_factory=fake.client_factory(),
-                      settings=SETTINGS) == "completed"  # fmt: skip
+                      settings=SETTINGS, checkpointer=InMemorySaver()) == "completed"  # fmt: skip
 
 
 def test_worker_marks_run_failed_on_github_error(api, queued, db):
@@ -145,7 +148,7 @@ def test_worker_marks_run_failed_on_github_error(api, queued, db):
     fake = FakeGitHub()
     fake.fail_next = [403]
     status = run_review(run_id, session_factory=lambda: db, client_factory=fake.client_factory(),
-                        settings=SETTINGS)  # fmt: skip
+                        settings=SETTINGS, checkpointer=InMemorySaver())  # fmt: skip
     assert status == "failed"
     run = db.scalar(select(ReviewRun).where(ReviewRun.delivery_id == "w2"))
     assert "403" in run.error

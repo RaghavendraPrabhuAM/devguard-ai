@@ -16,6 +16,15 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 
+@pytest.fixture(autouse=True)
+def _no_real_llm(monkeypatch):
+    """Tests never call Gemini, even when a real GEMINI_API_KEY is in .env: they would be slow,
+    cost quota and give different answers each run. Tests that need an LLM pass a fake one."""
+    import app.agents as agents_pkg
+
+    monkeypatch.setattr(agents_pkg, "build_llm", lambda settings: None)
+
+
 @pytest.fixture
 def client() -> TestClient:
     return TestClient(create_app())
