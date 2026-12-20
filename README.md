@@ -2,7 +2,7 @@
 
 Multi-agent autonomous code review and application security platform. DevGuard reviews GitHub Pull Requests with six specialised AI agents (bug, security, quality, performance, tests, and verification), orchestrated by LangGraph. It backs each finding with Semgrep, Bandit, and Tree-sitter evidence and shows the results in a Next.js dashboard.
 
-> **Status:** Phase 9 of 10 (testing and security) complete. See [docs/architecture.md](docs/architecture.md) for the full design and roadmap.
+> **Status:** All 10 phases complete (production deployment files ready; nothing deployed to AWS yet). See [docs/architecture.md](docs/architecture.md) for the full design and roadmap.
 
 ## Quick start (local)
 
@@ -24,6 +24,17 @@ cd backend && celery -A app.workers.celery_app worker -l info
 # new terminal
 cd frontend && npm install && npm run dev   # http://localhost:3000
 ```
+
+## Production
+
+One server with Docker runs the whole stack behind Nginx with HTTPS:
+
+```bash
+cp .env.production.example .env.production      # fill in secrets
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+```
+
+Pushing a `v*` tag builds the images, pushes them to Amazon ECR and deploys them to EC2 (`.github/workflows/deploy.yml`) once the AWS variables are configured. See [docs/phase-10-deployment.md](docs/phase-10-deployment.md) for AWS setup, costs (about $37/month) and operations.
 
 ## Repository layout
 
@@ -53,7 +64,7 @@ cd frontend && npm install && npm run dev   # http://localhost:3000
 - [x] Phase 7: RAG and MCP ([guide](docs/phase-7-rag-mcp.md))
 - [x] Phase 8: Frontend dashboard ([guide](docs/phase-8-dashboard.md))
 - [x] Phase 9: Integration testing and security ([guide](docs/phase-9-testing-security.md), [security model](docs/security.md))
-- [ ] Phase 10: Docker and AWS deployment
+- [x] Phase 10: Docker and AWS deployment ([guide](docs/phase-10-deployment.md))
 
 ## Security
 

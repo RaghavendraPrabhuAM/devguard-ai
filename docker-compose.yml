@@ -1,5 +1,5 @@
 # Phase 1: local infrastructure only (PostgreSQL + pgvector, Redis).
-# The backend, worker and frontend containers are added in Phase 10.
+# The full production stack (api, worker, frontend, nginx) is in docker-compose.prod.yml.
 name: devguard
 
 services:

@@ -27,3 +27,8 @@ next-env.d.ts
 .vscode/
 .idea/
 .DS_Store
+
+# Production (Phase 10): secrets and certificates live only on the server
+!.env.production.example
+secrets/
+infrastructure/nginx/certs/

@@ -1,0 +1,124 @@
+# DevGuard production stack: one host (for example an EC2 instance), everything in Docker.
+#
+#   cp .env.production.example .env.production   # fill in the secrets
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Only Nginx publishes ports (80/443). PostgreSQL and Redis are reachable only on the
+# internal network. To use RDS / ElastiCache instead, point DATABASE_URL / REDIS_URL at them
+# and start without the postgres/redis services (see docs/phase-10-deployment.md).
+name: devguard-prod
+
+x-backend: &backend
+  image: ${BACKEND_IMAGE:-devguard-backend:latest}
+  build: ./backend
+  env_file: .env.production
+  environment: &backend-env
+    ENVIRONMENT: production
+    DATABASE_URL: ${DATABASE_URL:-postgresql://devguard:${POSTGRES_PASSWORD}@postgres:5432/devguard}
+    REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    FRONTEND_URL: https://${DOMAIN}
+    PUBLIC_API_URL: https://${DOMAIN}
+    CORS_ORIGINS: '["https://${DOMAIN}"]'
+    TRUSTED_PROXY_HOPS: "1"
+    SCANNER_MODE: local
+    GITHUB_APP_PRIVATE_KEY_PATH: /run/secrets/github_app_key
+  secrets: [github_app_key]
+  read_only: true
+  tmpfs: ["/tmp:size=512m"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.1-pg17
+    environment:
+      POSTGRES_USER: devguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}
+      POSTGRES_DB: devguard
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devguard -d devguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: *logging
+
+  # One-shot: apply database migrations and (re)load the guideline knowledge base, then exit.
+  migrate:
+    <<: *backend
+    command: ["sh", "-c", "alembic upgrade head && python -m app.rag.ingest"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-l", "info", "--concurrency", "${WORKER_CONCURRENCY:-2}"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+    stop_grace_period: 2m          # let a running review reach its next checkpoint
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  frontend:
+    image: ${FRONTEND_IMAGE:-devguard-frontend:latest}
+    build: ./frontend
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging: *logging
+
+  nginx:
+    image: nginx:1.29-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env.production}
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    volumes:
+      - ./infrastructure/nginx/templates:/etc/nginx/templates:ro
+      - ${TLS_CERT_DIR:-./infrastructure/nginx/certs}:/etc/nginx/certs:ro
+      - certbot_webroot:/var/www/certbot:ro
+    depends_on:
+      api: { condition: service_healthy }
+      frontend: { condition: service_healthy }
+    restart: unless-stopped
+    logging: *logging
+
+secrets:
+  github_app_key:
+    file: ${GITHUB_APP_KEY_FILE:-./secrets/github-app.pem}
+
+volumes:
+  postgres_data:
+  redis_data:
+  certbot_webroot:

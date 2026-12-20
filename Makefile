@@ -1,4 +1,4 @@
-.PHONY: up down logs backend-install backend-run worker migrate test test-integration lint frontend-run
+.PHONY: up down logs backend-install backend-run worker migrate test test-integration lint frontend-run prod-build prod-up prod-down prod-logs
 
 up:                ## start PostgreSQL + Redis
 	docker compose up -d
@@ -28,3 +28,14 @@ demo:               ## create a demo repository and review it (EMAIL=you@example
 	cd backend && .venv/bin/python -m app.demo --email $(EMAIL)
 frontend-run:
 	cd frontend && npm run dev
+
+# --- Production (Phase 10): see docs/phase-10-deployment.md ---
+PROD = docker compose -f docker-compose.prod.yml --env-file .env.production
+prod-build:
+	$(PROD) build
+prod-up:
+	$(PROD) up -d
+prod-down:
+	$(PROD) down
+prod-logs:
+	$(PROD) logs -f api worker
