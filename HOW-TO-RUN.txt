@@ -1,0 +1,29 @@
+DEVGUARD AI - HOW TO RUN IT (Windows)
+
+You need these installed once:
+  1. Docker Desktop   https://www.docker.com/products/docker-desktop/
+  2. Python 3.12      https://www.python.org/downloads/  (3.14 does not work)
+  3. Node.js          https://nodejs.org/
+
+START
+  Double-click START-DEVGUARD.bat and wait for "DevGuard AI is running".
+  The first time on a new PC takes several minutes because it installs everything.
+  The browser opens by itself. If it does not, open http://localhost:3000
+  Leave the three minimized black windows open while you use it.
+
+SIGN IN
+  Email:     demo@example.com
+  Password:  demo-password-123
+  This account exists only on your own PC.
+
+SHOW THE DEMO
+  Double-click RUN-DEMO-REVIEW.bat. After about 30 seconds a new review is on the Reviews page.
+  Open it to see the findings, the suggested fixes and the agents that found them.
+
+STOP
+  Double-click STOP-DEVGUARD.bat. Your reviews stay saved.
+
+GEMINI KEY
+  The key is not in the zip. If Windows has a GEMINI_API_KEY variable, it is used by itself.
+  Otherwise open the .env file (created on the first start) and put your key after GEMINI_API_KEY=
+  Without a key it still runs, but the AI agents are simulated.

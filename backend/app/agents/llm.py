@@ -50,7 +50,7 @@ class GeminiLLM:
         model: str,
         temperature: float = 0.1,
         max_output_tokens: int = 8192,
-        max_attempts: int = 4,
+        max_attempts: int = 8,  # Gemini is often briefly unavailable (5xx); waits up to ~90s
         sleep: Callable[[float], None] = time.sleep,
         client=None,
     ) -> None:
